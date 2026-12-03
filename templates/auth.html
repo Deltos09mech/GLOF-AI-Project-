@@ -1,0 +1,173 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'Create account' if mode=='register' else 'Log in' }} | GLOF-AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#071722;--deep:#0d2533;--slate:#17364a;--line:#2a4b60;--ice:#a8e0f2;--snow:#eef7fb;--mut:#8aa9b9;--melt:#35c6e8;--warn:#ffb020;--crit:#ff3b5c;--ok:#4fd6a0}
+*{box-sizing:border-box}html{scroll-behavior:smooth}html,body{margin:0}
+body{font-family:Manrope,system-ui,sans-serif;color:var(--snow);background:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(380px,.85fr);min-height:100vh}
+.hero{position:relative;overflow:hidden;min-height:100vh;background:#04101a}
+.hero svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.copy{position:absolute;z-index:2;left:clamp(28px,5vw,72px);right:clamp(28px,5vw,72px);top:clamp(28px,7vh,64px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.01em}
+.brand i{width:34px;height:34px;border-radius:11px 11px 11px 3px;background:linear-gradient(145deg,#35c6e8,#1b7fa6);display:grid;place-items:center}
+.copy h2{font-size:clamp(30px,3.6vw,52px);line-height:1.05;margin:clamp(24px,6vh,60px) 0 14px;font-weight:800;letter-spacing:-.03em;max-width:13em;text-shadow:0 2px 30px #04101a}
+.copy p.sub{font-size:clamp(14px,1.2vw,17px);line-height:1.55;color:#cfeaf5;max-width:30em;margin:0;text-shadow:0 1px 20px #04101a}
+.facts{position:absolute;z-index:2;left:clamp(28px,5vw,72px);bottom:clamp(24px,5vh,48px);display:grid;gap:12px;max-width:380px}
+.facts div{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;line-height:1.45;color:#dff3fa;background:rgba(4,16,26,.62);backdrop-filter:blur(8px);border:1px solid #2a4b6099;border-radius:12px;padding:10px 14px}
+.facts svg{flex:none;margin-top:2px}
+.side{position:relative;display:grid;place-items:center;padding:28px 28px 72px;background:radial-gradient(700px 420px at 100% 0%,#0f3a52 0%,transparent 60%),var(--ink)}
+form{width:100%;max-width:400px}
+form h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.025em}
+.lead{color:var(--mut);font-size:14px;line-height:1.5;margin:8px 0 22px}
+.err{background:#3a1220;border:1px solid var(--crit);border-radius:12px;padding:11px 14px;font-size:13.5px;margin-bottom:8px;display:flex;gap:9px}
+label{display:block;font-size:13px;font-weight:600;color:#bcd3df;margin:15px 0 6px}
+.f{position:relative}.f>svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);pointer-events:none;opacity:.6}
+.f input{width:100%;background:var(--deep);border:1.5px solid var(--line);color:var(--snow);border-radius:12px;padding:13px 14px 13px 42px;font:600 15px Manrope;transition:border-color .15s,box-shadow .15s}
+.f input:hover{border-color:#3d6a85}.f input:focus{outline:0;border-color:var(--melt);box-shadow:0 0 0 4px #35c6e830}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;margin:0;padding:0;background:none;border:0;border-radius:9px;color:var(--mut);cursor:pointer;display:grid;place-items:center}
+.eye:hover{color:var(--snow);background:#ffffff10}
+.f.pw input{padding-right:48px}
+.meter{display:flex;gap:5px;margin-top:8px}.meter i{flex:1;height:4px;border-radius:3px;background:var(--slate);transition:background .2s}
+.mtxt{font-size:12px;color:var(--mut);margin-top:5px;min-height:16px}
+button.go{width:100%;margin-top:24px;border:0;border-radius:13px;padding:14px;font:800 15.5px Manrope;color:#032030;cursor:pointer;
+background:linear-gradient(100deg,#35c6e8,#8be4fb);box-shadow:0 10px 30px -10px #35c6e8;transition:transform .15s,box-shadow .15s,filter .15s}
+button.go:hover{transform:translateY(-2px);box-shadow:0 16px 34px -10px #35c6e8}button.go:active{transform:none}button.go[disabled]{filter:grayscale(.5) brightness(.8);cursor:wait}
+:focus-visible{outline:2px solid var(--melt);outline-offset:2px}
+.alt{margin:22px 0 0;font-size:14px;color:var(--mut);text-align:center}.alt a{color:var(--melt);font-weight:800;text-decoration:none}.alt a:hover{text-decoration:underline}
+.note{margin:26px 0 0;font-size:12px;color:#6f8c9c;text-align:center;line-height:1.5}
+.flow{stroke-dasharray:10 14;animation:dash 1.3s linear infinite}@keyframes dash{to{stroke-dashoffset:-24}}
+.tw{animation:tw 3s ease-in-out infinite}.tw:nth-child(2n){animation-delay:-1s}.tw:nth-child(3n){animation-delay:-2s}@keyframes tw{50%{opacity:.35}}
+.lk{animation:lk 4s ease-in-out infinite}@keyframes lk{50%{opacity:.72}}
+@media(max-width:900px){.top{grid-template-columns:1fr;grid-template-rows:auto 1fr;min-height:0}.ab{padding:56px 20px!important}.cards,.steps{grid-template-columns:1fr!important}.hero{min-height:210px;height:210px}.copy h2,.facts,.copy p.sub{display:none}.copy{top:18px}.side{padding:24px 20px 40px;align-items:start}}
+@media(prefers-reduced-motion:reduce){.flow,.tw,.lk{animation:none}}
+
+.cue{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--ice);font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.cue svg{animation:bob 1.8s ease-in-out infinite}@keyframes bob{50%{transform:translateY(6px)}}
+.cue:hover{color:#fff}
+.ab{background:linear-gradient(#071722,#0a2231 40%,#071722);padding:96px 32px 72px}
+.wrap{max-width:1040px;margin:0 auto}
+.kick{color:var(--melt);font-weight:800;font-size:13px;letter-spacing:.04em;margin:0 0 10px}
+.ab h2{font-size:clamp(28px,3.4vw,42px);line-height:1.1;margin:0 0 16px;letter-spacing:-.025em;font-weight:800;max-width:18em}
+.ab .lead2{font-size:17px;line-height:1.7;color:#cfe6f0;max-width:46em;margin:0 0 14px}
+.ab h3{font-size:19px;margin:0 0 8px}.ab p{margin:0}
+.sec{margin-top:72px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+.card{background:var(--deep);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:22px}
+.card .ic{width:44px;height:44px;border-radius:13px 13px 13px 4px;background:#35c6e820;display:grid;place-items:center;margin-bottom:14px}
+.card p{font-size:14.5px;line-height:1.65;color:#bcd3df}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:26px;counter-reset:s}
+.step{position:relative;padding:0 18px 0 0}.step:before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--melt);color:#032030;font-weight:800;margin-bottom:12px;position:relative;z-index:1}
+.step:after{content:"";position:absolute;top:18px;left:36px;right:0;height:2px;background:linear-gradient(90deg,var(--melt),#35c6e820)}.step:last-child:after{display:none}
+.step b{display:block;font-size:16px;margin-bottom:5px}.step span{font-size:14px;line-height:1.6;color:#bcd3df;display:block}
+.who{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.who span{background:var(--slate);border:1px solid var(--line);border-radius:99px;padding:9px 16px;font-size:14px;font-weight:600}
+.notice{margin-top:72px;border:1px solid #ffb02070;background:#ffb02012;border-radius:18px;padding:24px 26px;display:flex;gap:16px}
+.notice h3{color:var(--warn)}.notice p{font-size:15px;line-height:1.7;color:#e7dcc0}
+.endcta{margin:80px 0 0;text-align:center}.endcta a{display:inline-block;margin-top:14px;background:linear-gradient(100deg,#35c6e8,#8be4fb);color:#032030;font-weight:800;text-decoration:none;border-radius:13px;padding:14px 28px}
+.foot{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:#6f8c9c;text-align:center}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.cue svg{animation:none}html{scroll-behavior:auto}}
+@media(max-width:900px){.steps .step{padding-bottom:22px}.step:after{display:none}}
+</style></head><body>
+<div class="top" id="top">
+<section class="hero">
+<svg class="scene" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Glacier lake above a valley, with a flood path running down to a village">
+ <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#030c14"/><stop offset=".55" stop-color="#0b2a3f"/><stop offset="1" stop-color="#1a5a78"/></linearGradient>
+  <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4f6fd"/><stop offset=".22" stop-color="#7ab6cf"/><stop offset=".6" stop-color="#1c5470"/><stop offset="1" stop-color="#0e3248"/></linearGradient>
+  <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d7391"/><stop offset=".35" stop-color="#103b53"/><stop offset="1" stop-color="#082234"/></linearGradient>
+  <radialGradient id="moon"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#d9f4ff"/><stop offset="1" stop-color="#d9f4ff00"/></radialGradient>
+  <filter id="blur"><feGaussianBlur stdDeviation="7"/></filter><filter id="blur2"><feGaussianBlur stdDeviation="3"/></filter>
+ </defs>
+ <rect width="800" height="900" fill="url(#sky)"/>
+ <circle cx="610" cy="150" r="90" fill="url(#moon)" opacity=".55"/><circle cx="610" cy="150" r="22" fill="#eaf9ff"/>
+ <g fill="#fff" opacity=".8"><circle cx="90" cy="90" r="1.5"/><circle cx="210" cy="160" r="1.2"/><circle cx="330" cy="70" r="1.6"/><circle cx="470" cy="120" r="1.2"/><circle cx="720" cy="60" r="1.5"/><circle cx="760" cy="230" r="1.1"/><circle cx="150" cy="250" r="1.1"/><circle cx="530" cy="210" r="1.3"/></g>
+ <path d="M0 400 L80 310 L150 360 L250 230 L340 330 L430 190 L520 320 L610 260 L700 340 L800 280 L800 900 L0 900Z" fill="url(#far)"/>
+ <path d="M0 540 L110 440 L200 505 L320 395 L420 500 L560 415 L680 505 L800 455 L800 900 L0 900Z" fill="url(#mid)"/>
+ <ellipse cx="250" cy="535" rx="64" ry="15" fill="#35c6e8" opacity=".55" filter="url(#blur)" class="lk"/><ellipse cx="250" cy="535" rx="52" ry="11" fill="#6fdcf5" class="lk"/><ellipse cx="238" cy="532" rx="20" ry="3.5" fill="#d9f8ff" opacity=".7"/>
+ <path d="M0 705 L140 640 L290 725 L450 655 L620 745 L800 675 L800 900 L0 900Z" fill="#061520"/>
+ <path d="M252 548 C 300 610, 190 660, 285 725 S 430 790, 405 870" fill="none" stroke="#35c6e8" stroke-width="12" opacity=".35" filter="url(#blur2)"/>
+ <path class="flow" d="M252 548 C 300 610, 190 660, 285 725 S 430 790, 405 870" fill="none" stroke="#bff0ff" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#ffb020"><circle class="tw" cx="372" cy="858" r="2.6"/><circle class="tw" cx="396" cy="866" r="2.6"/><circle class="tw" cx="420" cy="856" r="2.6"/><circle class="tw" cx="446" cy="868" r="2.6"/><circle class="tw" cx="470" cy="860" r="2.6"/><circle class="tw" cx="352" cy="872" r="2.2"/></g>
+</svg>
+<div class="copy">
+ <div class="brand"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#042030" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19 9 8l4 6 3-4 5 9z"/></svg></i>GLOF-AI</div>
+ <h2>Know before the water moves.</h2>
+ <p class="sub">Glacier lakes in the Himalaya are growing. GLOF-AI shows which ones could burst, where the flood would run, and how long people downstream would have.</p>
+</div>
+<div class="facts">
+ <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#35c6e8" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>A trained model scores every lake's chance of bursting</div>
+ <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#35c6e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>Fly down the flood path in a 3D terrain view</div>
+ <div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#35c6e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Check whether your own location is in the path</div>
+</div>
+</section>
+
+<main class="side"><form method="post" action="{{ '/register' if mode=='register' else '/login' }}" id="f">
+<h1>{{ 'Create your account' if mode=='register' else 'Welcome back' }}</h1>
+<p class="lead">{{ 'Save a home location and keep a record of your flood-warning checks.' if mode=='register' else 'Log in to continue to the glacier flood watch.' }}</p>
+{% if error %}<div class="err" role="alert"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff3b5c" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span>{{ error }}</span></div>{% endif %}
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next or '/' }}">
+
+{% if mode=='register' %}<label for="name">Full name</label>
+<div class="f"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#eef7fb" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><input id="name" name="name" value="{{ name or '' }}" required autocomplete="name" placeholder="Your name"></div>{% endif %}
+
+<label for="email">Email</label>
+<div class="f"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#eef7fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 6 8-6"/></svg><input id="email" name="email" type="email" value="{{ email or '' }}" required autocomplete="email" placeholder="you@example.com"></div>
+
+{% if mode=='register' %}<label for="phone">Phone <span style="font-weight:400;color:var(--mut)">(optional)</span></label>
+<div class="f"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#eef7fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><input id="phone" name="phone" type="tel" value="{{ phone or '' }}" autocomplete="tel" placeholder="+91 98765 43210"></div>{% endif %}
+
+<label for="password">Password</label>
+<div class="f pw"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#eef7fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+<input id="password" name="password" type="password" required minlength="{{ 8 if mode=='register' else 1 }}" autocomplete="{{ 'new-password' if mode=='register' else 'current-password' }}" placeholder="{{ 'At least 8 characters' if mode=='register' else 'Your password' }}">
+<button type="button" class="eye" data-for="password" aria-label="Show password"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+{% if mode=='register' %}<div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="mtxt" id="mtxt"></div>
+
+<label for="confirm">Confirm password</label>
+<div class="f pw"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#eef7fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+<input id="confirm" name="confirm" type="password" required autocomplete="new-password" placeholder="Type it again">
+<button type="button" class="eye" data-for="confirm" aria-label="Show password"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>{% endif %}
+
+<button type="submit" class="go" id="go">{{ 'Create account' if mode=='register' else 'Log in' }}</button>
+<p class="alt">{% if mode=='register' %}Already have an account? <a href="/login">Log in</a>{% else %}New here? <a href="/register">Create an account</a>{% endif %}</p>
+<p class="note">Your password is stored as a salted hash, never as plain text.</p>
+</form>
+<a class="cue" href="#about">What is GLOF-AI?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></a></main></div>
+<section class="ab" id="about"><div class="wrap">
+<div class="rv"><p class="kick">About this application</p>
+<h2>A glacier lake flood watch, built to show how early warning could work.</h2>
+<p class="lead2">In high mountain regions like the Himalaya, warming melts glaciers and the water collects in lakes held back by loose rock and ice. If that natural dam gives way, the lake can empty in hours and send a wall of water down the valley. This is called a glacial lake outburst flood, or GLOF.</p>
+<p class="lead2">In October 2023, a flood from South Lhonak Lake in Sikkim swept down the Teesta valley and destroyed the Chungthang dam. People downstream had very little time to react. GLOF-AI explores how data and machine learning could help give them more.</p></div>
+
+<div class="sec rv"><p class="kick">What you can do here</p><h2>Three questions, answered on one map.</h2>
+<div class="cards">
+<div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#35c6e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>Which lakes are risky?</h3><p>A trained model scores each lake's chance of bursting, using its size, how fast it is growing, the type of dam, slope, warming, rainfall and earthquake shaking.</p></div>
+<div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#35c6e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19 9 8l4 6 3-4 5 9z"/></svg></div><h3>Where would the water go?</h3><p>If a lake burst, the app estimates how much water would be released, how strong the flow would be, and how long it would take to reach each town. You can watch it in 3D over real terrain.</p></div>
+<div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#35c6e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></div><h3>Is my location in the path?</h3><p>Pick any point on the map, or use your GPS, and get a plain-language warning with the arrival time and what to do. Save a home location to check it again quickly.</p></div>
+</div></div>
+
+<div class="sec rv"><p class="kick">How it works</p><h2>From lake data to a warning.</h2>
+<div class="steps">
+<div class="step"><b>Lake data</b><span>Each lake is described by ten measurements, such as area, growth and dam type.</span></div>
+<div class="step"><b>AI model</b><span>The model turns those measurements into a probability that the lake bursts.</span></div>
+<div class="step"><b>Flood path</b><span>Physics equations estimate the water volume, peak flow and travel time down the valley.</span></div>
+<div class="step"><b>Warning</b><span>Your location is compared with the flood path, and you get an alert level and advice.</span></div>
+</div></div>
+
+<div class="sec rv"><p class="kick">Who it is for</p><h2>Learning, research and planning.</h2>
+<div class="who"><span>Students learning about glacier hazards</span><span>Researchers prototyping risk models</span><span>Disaster-management teams exploring a workflow</span><span>Anyone curious about mountain flood risk</span></div></div>
+
+<div class="notice rv"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18v.5"/></svg>
+<div><h3>This is a prototype, not an official warning system</h3><p>The risk scores come from a model trained on synthetic example data, and the flood routes are simplified estimates. Treat every number as a demonstration of the method, not a real forecast. For real flood alerts and safety decisions, follow your national and local disaster management authorities.</p></div></div>
+
+<div class="endcta rv"><h2 style="margin:0 auto">Ready to explore?</h2><a href="#top">Back to log in</a></div>
+<div class="foot">GLOF-AI | Glacier lake outburst flood risk, simulation and early warning</div>
+</div></section>
+<script>
+document.querySelectorAll('.eye').forEach(b=>b.onclick=()=>{const i=document.getElementById(b.dataset.for),show=i.type=='password';i.type=show?'text':'password';b.setAttribute('aria-label',show?'Hide password':'Show password');b.style.color=show?'#35c6e8':''});
+const pw=document.getElementById('password'),bars=document.querySelectorAll('.meter i'),mt=document.getElementById('mtxt');
+if(bars.length)pw.addEventListener('input',()=>{const v=pw.value;let s=0;if(v.length>=8)s++;if(v.length>=12)s++;if(/[A-Z]/.test(v)&&/[a-z]/.test(v))s++;if(/\d/.test(v)&&/[^A-Za-z0-9]/.test(v))s++;if(!v)s=0;
+ const c=['#2a4b60','#ff3b5c','#ffb020','#35c6e8','#4fd6a0'][s],t=['','Too short','Fair','Good','Strong'][s];bars.forEach((b,i)=>b.style.background=i<s?c:'');mt.textContent=t;mt.style.color=c});
+document.getElementById('f').addEventListener('submit',()=>{const g=document.getElementById('go');setTimeout(()=>{g.disabled=true;g.textContent='Please wait…'},0)});
+const rv=document.querySelectorAll('.rv');if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});rv.forEach(e=>io.observe(e))}else rv.forEach(e=>e.classList.add('in'));
+</script></body></html>

@@ -1,0 +1,74 @@
+{
+  "best_model": "logreg",
+  "results": {
+    "logreg": {
+      "cv_auc": 0.9052,
+      "test_auc": 0.9139,
+      "accuracy": 0.8467,
+      "precision": 0.7826,
+      "recall": 0.6885,
+      "f1": 0.7326,
+      "confusion": [
+        [
+          382,
+          35
+        ],
+        [
+          57,
+          126
+        ]
+      ]
+    },
+    "random_forest": {
+      "cv_auc": 0.8842,
+      "test_auc": 0.9036,
+      "accuracy": 0.8383,
+      "precision": 0.7986,
+      "recall": 0.6284,
+      "f1": 0.7034,
+      "confusion": [
+        [
+          388,
+          29
+        ],
+        [
+          68,
+          115
+        ]
+      ]
+    },
+    "gradient_boosting": {
+      "cv_auc": 0.8922,
+      "test_auc": 0.9135,
+      "accuracy": 0.855,
+      "precision": 0.7927,
+      "recall": 0.7104,
+      "f1": 0.7493,
+      "confusion": [
+        [
+          383,
+          34
+        ],
+        [
+          53,
+          130
+        ]
+      ]
+    }
+  },
+  "n_train": 2400,
+  "n_test": 600,
+  "importance": {
+    "lake_area_ha": 0.0543,
+    "area_growth_pct_5y": 0.2156,
+    "elevation_m": 0.0143,
+    "glacier_slope_deg": 0.1239,
+    "dam_type": 0.0429,
+    "freeboard_m": 0.1734,
+    "temp_anomaly_c": 0.0938,
+    "precip_mm_month": 0.0753,
+    "glacier_area_km2": 0.0666,
+    "seismic_pga": 0.1399
+  },
+  "note": "Trained on synthetic physically-motivated data. Replace with real inventories for operational use."
+}

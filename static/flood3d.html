@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLOF-AI 3D flood view</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--ink:#071722;--deep:#0d2533;--slate:#17364a;--line:#2a4b60;--ice:#a8e0f2;--snow:#eef7fb;--mut:#8aa9b9;--melt:#35c6e8;--warn:#ffb020;--crit:#ff3b5c}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Manrope,system-ui,sans-serif;background:var(--ink);color:var(--snow)}
+#map{position:absolute;inset:0}
+.hud{position:absolute;z-index:5;left:16px;top:16px;width:340px;background:rgba(7,23,34,.88);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px 20px 20px 6px;padding:16px}
+.hud h1{margin:0 0 2px;font-size:19px;font-weight:800}.hud p{margin:0 0 12px;font-size:12px;color:var(--mut);line-height:1.45}
+select,.btn{font:700 13px Manrope;border-radius:10px;border:0;padding:9px 12px}select{width:100%;background:var(--deep);color:var(--snow);border:1px solid var(--line);margin-bottom:12px}
+.btn{background:var(--melt);color:#042030;cursor:pointer;text-decoration:none;display:inline-block}.btn.g{background:var(--slate);color:var(--snow)}
+.row{display:flex;align-items:center;gap:12px;margin:10px 0}.clock{font-size:26px;font-weight:800;color:var(--melt);min-width:96px}
+input[type=range]{flex:1;accent-color:var(--melt)}label{font-size:12.5px;color:var(--mut);display:flex;gap:7px;align-items:center}
+.info{position:absolute;z-index:5;right:16px;bottom:28px;background:rgba(7,23,34,.88);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:12.5px;max-width:300px;line-height:1.5}.info b{color:var(--ice)}
+.town{background:var(--ink);border:2px solid var(--warn);color:var(--snow);font:700 11px Manrope;padding:2px 7px;border-radius:8px;white-space:nowrap}.town.hit{border-color:var(--crit);background:#4a0f1f}
+.lakepin{width:18px;height:18px;border-radius:50%;background:var(--melt);border:3px solid #fff;box-shadow:0 0 18px 4px #35c6e8}
+:focus-visible{outline:2px solid var(--melt);outline-offset:2px}
+@media(max-width:700px){.hud{width:auto;right:16px}.info{display:none}}
+</style></head><body><div id="map"></div>
+<div class="hud"><h1 id="title">Loading flood…</h1><p id="sub"></p>
+ <select id="sel" aria-label="Choose lake"></select>
+ <div class="row"><button class="btn" id="play">Play</button><input type="range" id="t" min="0" max="100" step="0.2" value="0" aria-label="Minutes since breach"><div class="clock" id="clock">0 min</div></div>
+ <div class="row"><label><input type="checkbox" id="follow" checked> Camera follows the flood</label></div>
+ <a class="btn g" href="/">Back to dashboard</a></div>
+<div class="info"><b>Reading this view.</b> The blue ribbon is the flood front; it gets thinner as the flow weakens downstream. Drag to orbit, scroll to zoom, right-drag to tilt. The route is traced downhill along the valley floor from real elevation data. Width shows flow, not flooded area; depth needs a hydraulic model.</div>
+<script>
+const $=id=>document.getElementById(id),id=+(new URLSearchParams(location.search).get('lake')||0);
+const fmt=m=>m<60?Math.round(m)+' min':(m/60).toFixed(1)+' h';
+const bearing=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[0]-a[0])*r)*Math.cos(b[1]*r),x=Math.cos(a[1]*r)*Math.sin(b[1]*r)-Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0]-a[0])*r);return(Math.atan2(y,x)/r+360)%360};
+let S,P,T,map,towns=[],timer=null,lastCam=0;
+const seg=(a,b,q)=>({type:'Feature',properties:{q},geometry:{type:'LineString',coordinates:[a,b]}});
+function posAt(t){if(t<=0)return{c:[P[0].lon,P[0].lat],q:P[0].q,i:1};for(let i=1;i<P.length;i++)if(t<=P[i].eta_min){const a=P[i-1],b=P[i],f=(t-a.eta_min)/Math.max(b.eta_min-a.eta_min,1e-6);return{c:[a.lon+(b.lon-a.lon)*f,a.lat+(b.lat-a.lat)*f],q:a.q+(b.q-a.q)*f,i}}return{c:[P.at(-1).lon,P.at(-1).lat],q:P.at(-1).q,i:P.length-1}}
+function draw(){const t=+$('t').value,p=posAt(t);$('clock').textContent=fmt(t);
+ const f=[];for(let k=1;k<p.i;k++)f.push(seg([P[k-1].lon,P[k-1].lat],[P[k].lon,P[k].lat],P[k].q));
+ if(t>0)f.push(seg([P[p.i-1].lon,P[p.i-1].lat],p.c,p.q));
+ map.getSource('reach').setData({type:'FeatureCollection',features:f});
+ map.getSource('front').setData({type:'Point',coordinates:p.c});
+ towns.forEach(o=>o.el.classList.toggle('hit',t>=o.e.arrival_min));
+ if($('follow').checked&&timer&&performance.now()-lastCam>250){lastCam=performance.now();const a=P[Math.max(p.i-1,0)],b=P[p.i];
+  map.easeTo({center:p.c,bearing:bearing([a.lon,a.lat],[b.lon,b.lat]),pitch:68,zoom:12.2,duration:300,easing:x=>x})}}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function play(){if(timer)return stop();if(+$('t').value>=T)$('t').value=0;$('play').textContent='Pause';
+ timer=setInterval(()=>{$('t').value=+$('t').value+T/1400;if(+$('t').value>=T)stop();draw()},30)}
+//DEMSTART
+const mer=(lon,lat,z)=>{const n=256*2**z,r=Math.PI/180;return[(lon+180)/360*n,(1-Math.log(Math.tan(lat*r)+1/Math.cos(lat*r))/Math.PI)/2*n]};
+const unmer=(x,y,z)=>{const n=256*2**z;return[x/n*360-180,Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI]};
+const hav=(a,b)=>{const r=Math.PI/180,dl=(b[1]-a[1])*r,dn=(b[0]-a[0])*r,h=Math.sin(dl/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+function minFilter(E,W,H,R){const T=new Float32Array(E.length),O=new Float32Array(E.length);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let m=1e9;for(let k=Math.max(0,x-R);k<=Math.min(W-1,x+R);k++){const v=E[y*W+k];if(v<m)m=v}T[y*W+x]=m}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let m=1e9;for(let k=Math.max(0,y-R);k<=Math.min(H-1,y+R);k++){const v=T[k*W+x];if(v<m)m=v}O[y*W+x]=m}return O}
+// Least-cost route: climbing is expensive and leaving the valley floor is expensive, so water hugs the channel and runs downhill.
+function route(D,s,t,cs){const{E,W,H,M}=D,N=W*H,dist=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),hc=[],hi=[];let pc=0,pi=0;
+ const push=(c,i)=>{let n=hc.length;hc.push(c);hi.push(i);while(n>0){const p=(n-1)>>1;if(hc[p]<=c)break;hc[n]=hc[p];hi[n]=hi[p];n=p}hc[n]=c;hi[n]=i};
+ const pop=()=>{pc=hc[0];pi=hi[0];const c=hc.pop(),i=hi.pop(),L=hc.length;if(L){let n=0;for(;;){let ch=2*n+1;if(ch>=L)break;if(ch+1<L&&hc[ch+1]<hc[ch])ch++;if(hc[ch]>=c)break;hc[n]=hc[ch];hi[n]=hi[ch];n=ch}hc[n]=c;hi[n]=i}};
+ dist[s]=0;push(0,s);
+ while(hc.length){pop();const c=pc,u=pi;if(c>dist[u])continue;if(u===t)break;const ux=u%W,uy=(u/W)|0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const x=ux+dx,y=uy+dy;if(x<0||y<0||x>=W||y>=H)continue;
+   const v=y*W+x,d=cs*(dx&&dy?1.4142:1),dz=E[v]-E[u],nc=c+d*(1+(E[v]-M[v])/15)+(dz>0?40*dz:0);if(nc<dist[v]){dist[v]=nc;prev[v]=u;push(nc,v)}}}
+ const p=[];for(let u=t;u!==-1;u=prev[u])p.push(u);return p.reverse()}
+function lowest(D,x,y,r){let best=-1,bv=1e9;for(let yy=Math.max(0,y-r);yy<=Math.min(D.H-1,y+r);yy++)for(let xx=Math.max(0,x-r);xx<=Math.min(D.W-1,x+r);xx++){const v=D.E[yy*D.W+xx];if(v<bv){bv=v;best=yy*D.W+xx}}return best}
+function smooth(cells,W,k){const xs=cells.map(c=>c%W),ys=cells.map(c=>(c/W)|0),n=cells.length,out=[];
+ for(let i=0;i<n;i++){let a=0,b=0,c=0;for(let j=Math.max(0,i-k);j<=Math.min(n-1,i+k);j++){a+=xs[j];b+=ys[j];c++}out.push([a/c,b/c])}
+ const r=out.filter((_,i)=>i%3===0);if((n-1)%3)r.push(out[n-1]);r[0]=[xs[0],ys[0]];r[r.length-1]=[xs[n-1],ys[n-1]];return r}
+//DEMEND
+async function loadDEM(bb){let z=12;for(;z>8;z--){const a=mer(bb[0],bb[3],z),b=mer(bb[2],bb[1],z);if(b[0]-a[0]<=1400&&b[1]-a[1]<=1400)break}
+ const a=mer(bb[0],bb[3],z),b=mer(bb[2],bb[1],z),tx0=Math.floor(a[0]/256),ty0=Math.floor(a[1]/256),tx1=Math.floor(b[0]/256),ty1=Math.floor(b[1]/256),W=(tx1-tx0+1)*256,H=(ty1-ty0+1)*256,E=new Float32Array(W*H),jobs=[];
+ for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)jobs.push((async()=>{
+  const bmp=await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${tx}/${ty}.png`).then(r=>{if(!r.ok)throw new Error('tile');return r.blob()}).then(createImageBitmap);
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bmp,0,0);const d=cx.getImageData(0,0,256,256).data;
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){const k=(y*256+x)*4;E[((ty-ty0)*256+y)*W+(tx-tx0)*256+x]=d[k]*256+d[k+1]+d[k+2]/256-32768}})());
+ await Promise.all(jobs);return{E,W,H,z,ox:tx0*256,oy:ty0*256}}
+async function buildRoute(){
+ const lake=[S.path[0].lon,S.path[0].lat],tw=S.exposed.slice().sort((a,b)=>a.arrival_min-b.arrival_min),pts=[lake,...tw.map(e=>[e.lon,e.lat])],pad=.03;
+ const bb=[Math.min(...pts.map(p=>p[0]))-pad,Math.min(...pts.map(p=>p[1]))-pad,Math.max(...pts.map(p=>p[0]))+pad,Math.max(...pts.map(p=>p[1]))+pad];
+ const D=await loadDEM(bb);D.M=minFilter(D.E,D.W,D.H,8);const cs=156543.03*Math.cos(lake[1]*Math.PI/180)/2**D.z;
+ const cell=(p,m)=>{const q=mer(p[0],p[1],D.z);return lowest(D,Math.min(D.W-1,Math.max(0,Math.round(q[0]-D.ox))),Math.min(D.H-1,Math.max(0,Math.round(q[1]-D.oy))),Math.ceil(m/cs))};
+ const cells=[cell(lake,600),...tw.map(e=>cell([e.lon,e.lat],800))];let all=[];
+ for(let i=1;i<cells.length;i++){const r=route(D,cells[i-1],cells[i],cs);all=all.concat(i>1?r.slice(1):r)}
+ const ll=smooth(all,D.W,2).map(([x,y])=>unmer(D.ox+x+.5,D.oy+y+.5,D.z));
+ const Q0=S.peak_discharge_m3s,v=S.wave_speed_ms;let km=0;
+ const path=ll.map((p,i)=>{if(i)km+=hav(ll[i-1],p);return{lon:p[0],lat:p[1],km:+km.toFixed(2),q:Math.round(Q0*Math.exp(-km/45)),eta_min:+(km*1000/v/60).toFixed(1)}});
+ S.exposed.forEach(e=>{let bi=0,bd=1e9;path.forEach((p,i)=>{const d=hav([p.lon,p.lat],[e.lon,e.lat]);if(d<bd){bd=d;bi=i}});const p=path[bi];
+  e.arrival_min=p.eta_min;e.peak_q=p.q;e.distance_km=p.km;e.severity=p.q>3000?'SEVERE':p.q>1000?'MAJOR':'MINOR'});
+ S.exposed.sort((a,b)=>a.arrival_min-b.arrival_min);return path}
+async function main(){
+ const lakes=await fetch('/api/lakes').then(r=>r.json());
+ $('sel').innerHTML=lakes.sort((a,b)=>b.risk-a.risk).map(l=>`<option value="${l.lake_id}" ${l.lake_id==id?'selected':''}>${l.name} (${Math.round(l.risk*100)}% risk)</option>`).join('');
+ $('sel').onchange=e=>location.search='?lake='+e.target.value;
+ S=await fetch('/api/simulate/'+id).then(r=>r.json());P=S.path;$('title').textContent=S.lake;$('sub').textContent='Tracing the valley over real terrain…';
+ let traced=true;try{P=await buildRoute()}catch(e){console.warn('DEM routing failed',e);traced=false}
+ T=P.at(-1).eta_min;$('t').max=T;
+ $('title').textContent=S.lake;$('sub').textContent=`${(S.volume_m3/1e6).toFixed(1)} million m³ released, peak ${S.peak_discharge_m3s.toLocaleString()} m³/s, reaching the last town in ${fmt(T)}. ${traced?'Route follows the valley floor.':'Simplified route (terrain data could not be loaded).'}`;
+ const mx=P[0].q,pts=P.map(p=>[p.lon,p.lat]);
+ map=new maplibregl.Map({container:'map',center:pts[0],zoom:11,pitch:62,maxPitch:85,style:{version:8,
+  sources:{sat:{type:'raster',tileSize:256,maxzoom:17,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Imagery © Esri'},
+   dem:{type:'raster-dem',tileSize:256,maxzoom:14,encoding:'terrarium',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],attribution:'Terrain: Mapzen, AWS'}},
+  layers:[{id:'sat',type:'raster',source:'sat'},{id:'hill',type:'hillshade',source:'dem',paint:{'hillshade-exaggeration':.45}}],terrain:{source:'dem',exaggeration:1.5}}});
+ map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+ map.on('load',()=>{
+  map.addSource('full',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:pts}}});
+  map.addSource('reach',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addSource('front',{type:'geojson',data:{type:'Point',coordinates:pts[0]}});
+  map.addLayer({id:'full',type:'line',source:'full',paint:{'line-color':'#fff','line-opacity':.4,'line-width':2,'line-dasharray':[2,2]}});
+  const w=k=>['interpolate',['linear'],['get','q'],0,2*k,mx,12*k];
+  map.addLayer({id:'glow',type:'line',source:'reach',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#35c6e8','line-opacity':.3,'line-blur':8,'line-width':w(3)}});
+  map.addLayer({id:'ribbon',type:'line',source:'reach',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#7fe3ff','line-width':w(1.2)}});
+  map.addLayer({id:'front',type:'circle',source:'front',paint:{'circle-radius':9,'circle-color':'#fff','circle-stroke-color':'#35c6e8','circle-stroke-width':5,'circle-blur':.2}});
+  new maplibregl.Marker({element:Object.assign(document.createElement('div'),{className:'lakepin'})}).setLngLat(pts[0]).setPopup(new maplibregl.Popup().setText(S.lake)).addTo(map);
+  S.exposed.forEach(e=>{const el=Object.assign(document.createElement('div'),{className:'town',textContent:e.name});
+   new maplibregl.Marker({element:el}).setLngLat([e.lon,e.lat]).setPopup(new maplibregl.Popup().setHTML(`<b>${e.name}</b><br>Flood arrives in ${fmt(e.arrival_min)}<br>Peak ${e.peak_q} m³/s (${e.severity.toLowerCase()})<br>Population ${e.pop.toLocaleString()}`)).addTo(map);towns.push({el,e})});
+  const b=pts.reduce((bb,p)=>bb.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));
+  map.fitBounds(b,{padding:90,pitch:62,bearing:bearing(pts[0],pts.at(-1)),duration:0});draw()});
+ $('play').onclick=play;$('t').oninput=()=>{stop();draw()};
+}
+main();
+</script></body></html>
