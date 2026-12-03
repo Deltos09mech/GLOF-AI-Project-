@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLOF-AI 3D flood view</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"><script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--ink:#071722;--deep:#0d2533;--slate:#17364a;--line:#2a4b60;--ice:#a8e0f2;--snow:#eef7fb;--mut:#8aa9b9;--melt:#35c6e8;--warn:#ffb020;--crit:#ff3b5c}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Manrope,system-ui,sans-serif;background:var(--ink);color:var(--snow)}
+#map{position:absolute;inset:0}
+.hud{position:absolute;z-index:5;left:16px;top:16px;width:340px;background:rgba(7,23,34,.88);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:20px 20px 20px 6px;padding:16px}
+.hud h1{margin:0 0 2px;font-size:19px;font-weight:800}.hud p{margin:0 0 12px;font-size:12px;color:var(--mut);line-height:1.45}
+select,.btn{font:700 13px Manrope;border-radius:10px;border:0;padding:9px 12px}select{width:100%;background:var(--deep);color:var(--snow);border:1px solid var(--line);margin-bottom:12px}
+.btn{background:var(--melt);color:#042030;cursor:pointer;text-decoration:none;display:inline-block}.btn.g{background:var(--slate);color:var(--snow)}
+.row{display:flex;align-items:center;gap:12px;margin:10px 0}.clock{font-size:26px;font-weight:800;color:var(--melt);min-width:96px}
+input[type=range]{flex:1;accent-color:var(--melt)}label{font-size:12.5px;color:var(--mut);display:flex;gap:7px;align-items:center}
+.info{position:absolute;z-index:5;right:16px;bottom:28px;background:rgba(7,23,34,.88);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:12.5px;max-width:300px;line-height:1.5}.info b{color:var(--ice)}
+.town{background:var(--ink);border:2px solid var(--warn);color:var(--snow);font:700 11px Manrope;padding:2px 7px;border-radius:8px;white-space:nowrap}.town.hit{border-color:var(--crit);background:#4a0f1f}
+.lakepin{width:18px;height:18px;border-radius:50%;background:var(--melt);border:3px solid #fff;box-shadow:0 0 18px 4px #35c6e8}
+:focus-visible{outline:2px solid var(--melt);outline-offset:2px}
+@media(max-width:700px){.hud{width:auto;right:16px}.info{display:none}}
+</style></head><body><div id="map"></div>
+<div class="hud"><h1 id="title">Loading flood…</h1><p id="sub"></p>
+ <select id="sel" aria-label="Choose lake"></select>
+ <div class="row"><button class="btn" id="play">Play</button><input type="range" id="t" min="0" max="100" step="0.2" value="0" aria-label="Minutes since breach"><div class="clock" id="clock">0 min</div></div>
+ <div class="row"><label><input type="checkbox" id="follow" checked> Camera follows the flood</label></div>
+ <a class="btn g" href="/">Back to dashboard</a></div>
+<div class="info"><b>Reading this view.</b> The blue ribbon is the flood front; it gets thinner as the flow weakens downstream. Drag to orbit, scroll to zoom, right-drag to tilt. Width shows flow, not flooded area, because depth needs a DEM model.</div>
+<script>
+const $=id=>document.getElementById(id),id=+(new URLSearchParams(location.search).get('lake')||0);
+const fmt=m=>m<60?Math.round(m)+' min':(m/60).toFixed(1)+' h';
+const bearing=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[0]-a[0])*r)*Math.cos(b[1]*r),x=Math.cos(a[1]*r)*Math.sin(b[1]*r)-Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0]-a[0])*r);return(Math.atan2(y,x)/r+360)%360};
+let S,P,T,map,towns=[],timer=null,lastCam=0;
+const seg=(a,b,q)=>({type:'Feature',properties:{q},geometry:{type:'LineString',coordinates:[a,b]}});
+function posAt(t){if(t<=0)return{c:[P[0].lon,P[0].lat],q:P[0].q,i:1};for(let i=1;i<P.length;i++)if(t<=P[i].eta_min){const a=P[i-1],b=P[i],f=(t-a.eta_min)/Math.max(b.eta_min-a.eta_min,1e-6);return{c:[a.lon+(b.lon-a.lon)*f,a.lat+(b.lat-a.lat)*f],q:a.q+(b.q-a.q)*f,i}}return{c:[P.at(-1).lon,P.at(-1).lat],q:P.at(-1).q,i:P.length-1}}
+function draw(){const t=+$('t').value,p=posAt(t);$('clock').textContent=fmt(t);
+ const f=[];for(let k=1;k<p.i;k++)f.push(seg([P[k-1].lon,P[k-1].lat],[P[k].lon,P[k].lat],P[k].q));
+ if(t>0)f.push(seg([P[p.i-1].lon,P[p.i-1].lat],p.c,p.q));
+ map.getSource('reach').setData({type:'FeatureCollection',features:f});
+ map.getSource('front').setData({type:'Point',coordinates:p.c});
+ towns.forEach(o=>o.el.classList.toggle('hit',t>=o.e.arrival_min));
+ if($('follow').checked&&timer&&performance.now()-lastCam>250){lastCam=performance.now();const a=P[Math.max(p.i-1,0)],b=P[p.i];
+  map.easeTo({center:p.c,bearing:bearing([a.lon,a.lat],[b.lon,b.lat]),pitch:68,zoom:12.2,duration:300,easing:x=>x})}}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function play(){if(timer)return stop();if(+$('t').value>=T)$('t').value=0;$('play').textContent='Pause';
+ timer=setInterval(()=>{$('t').value=+$('t').value+T/1400;if(+$('t').value>=T)stop();draw()},30)}
+async function main(){
+ const lakes=await fetch('/api/lakes').then(r=>r.json());
+ $('sel').innerHTML=lakes.sort((a,b)=>b.risk-a.risk).map(l=>`<option value="${l.lake_id}" ${l.lake_id==id?'selected':''}>${l.name} (${Math.round(l.risk*100)}% risk)</option>`).join('');
+ $('sel').onchange=e=>location.search='?lake='+e.target.value;
+ S=await fetch('/api/simulate/'+id).then(r=>r.json());P=S.path;T=P.at(-1).eta_min;$('t').max=T;
+ $('title').textContent=S.lake;$('sub').textContent=`${(S.volume_m3/1e6).toFixed(1)} million m³ released, peak ${S.peak_discharge_m3s.toLocaleString()} m³/s, reaching the last town in ${fmt(T)}.`;
+ const mx=P[0].q,pts=P.map(p=>[p.lon,p.lat]);
+ map=new maplibregl.Map({container:'map',center:pts[0],zoom:11,pitch:62,maxPitch:85,style:{version:8,
+  sources:{sat:{type:'raster',tileSize:256,maxzoom:17,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Imagery © Esri'},
+   dem:{type:'raster-dem',tileSize:256,maxzoom:14,encoding:'terrarium',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],attribution:'Terrain: Mapzen, AWS'}},
+  layers:[{id:'sat',type:'raster',source:'sat'},{id:'hill',type:'hillshade',source:'dem',paint:{'hillshade-exaggeration':.45}}],terrain:{source:'dem',exaggeration:1.5}}});
+ map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+ map.on('load',()=>{
+  map.addSource('full',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:pts}}});
+  map.addSource('reach',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addSource('front',{type:'geojson',data:{type:'Point',coordinates:pts[0]}});
+  map.addLayer({id:'full',type:'line',source:'full',paint:{'line-color':'#fff','line-opacity':.4,'line-width':2,'line-dasharray':[2,2]}});
+  const w=k=>['interpolate',['linear'],['get','q'],0,2*k,mx,12*k];
+  map.addLayer({id:'glow',type:'line',source:'reach',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#35c6e8','line-opacity':.3,'line-blur':8,'line-width':w(3)}});
+  map.addLayer({id:'ribbon',type:'line',source:'reach',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#7fe3ff','line-width':w(1.2)}});
+  map.addLayer({id:'front',type:'circle',source:'front',paint:{'circle-radius':9,'circle-color':'#fff','circle-stroke-color':'#35c6e8','circle-stroke-width':5,'circle-blur':.2}});
+  new maplibregl.Marker({element:Object.assign(document.createElement('div'),{className:'lakepin'})}).setLngLat(pts[0]).setPopup(new maplibregl.Popup().setText(S.lake)).addTo(map);
+  S.exposed.forEach(e=>{const el=Object.assign(document.createElement('div'),{className:'town',textContent:e.name});
+   new maplibregl.Marker({element:el}).setLngLat([e.lon,e.lat]).setPopup(new maplibregl.Popup().setHTML(`<b>${e.name}</b><br>Flood arrives in ${fmt(e.arrival_min)}<br>Peak ${e.peak_q} m³/s (${e.severity.toLowerCase()})<br>Population ${e.pop.toLocaleString()}`)).addTo(map);towns.push({el,e})});
+  const b=pts.reduce((bb,p)=>bb.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));
+  map.fitBounds(b,{padding:90,pitch:62,bearing:bearing(pts[0],pts.at(-1)),duration:0});draw()});
+ $('play').onclick=play;$('t').oninput=()=>{stop();draw()};
+}
+main();
+</script></body></html>

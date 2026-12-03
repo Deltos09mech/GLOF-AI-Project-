@@ -1,0 +1,137 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLOF-AI: glacier flood watch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--ink:#071722;--deep:#0d2533;--slate:#17364a;--line:#2a4b60;--ice:#a8e0f2;--snow:#eef7fb;--mut:#8aa9b9;--melt:#35c6e8;--warn:#ffb020;--hot:#ff6b3d;--crit:#ff3b5c;--ok:#4fd6a0}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Manrope,system-ui,sans-serif;background:var(--ink);color:var(--snow);overflow:hidden}
+#map{position:absolute;inset:0;background:var(--ink)}
+.leaflet-container{font-family:inherit}.leaflet-control-layers,.leaflet-bar a{background:var(--deep)!important;color:var(--snow)!important;border-color:var(--line)!important}
+.panel{position:absolute;z-index:1000;left:16px;top:16px;bottom:16px;width:400px;background:rgba(7,23,34,.88);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:22px 22px 22px 6px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px #000a}
+.head{padding:18px 20px 12px;background:linear-gradient(160deg,#12435a,#0a2230 70%)}
+.head h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}.head p{margin:4px 0 0;font-size:12.5px;color:var(--ice);opacity:.85;line-height:1.45}
+.tabs{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;color:var(--mut);font:600 13px Manrope;padding:9px 4px;border-radius:10px;cursor:pointer}
+.tabs button.on{background:var(--slate);color:var(--snow)}
+.body{flex:1;overflow:auto;padding:14px 16px 20px}.body::-webkit-scrollbar{width:6px}.body::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}
+.tab{display:none}.tab.on{display:block}
+.stats{position:absolute;z-index:1000;top:16px;right:16px;display:flex;gap:10px}
+.stat{background:rgba(7,23,34,.88);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:14px;padding:9px 16px;min-width:112px}
+.stat b{display:block;font-size:22px;font-weight:800}.stat span{font-size:11.5px;color:var(--mut)}.stat.c b{color:var(--crit)}
+.lake{display:grid;grid-template-columns:8px 1fr auto;gap:12px;align-items:center;padding:11px 12px;border-radius:12px;cursor:pointer;margin-bottom:6px;background:var(--deep);border:1px solid transparent}
+.lake:hover,.lake.sel{border-color:var(--melt);background:var(--slate)}.lake .bar{height:34px;border-radius:4px}.lake b{font-size:14px}.lake small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.pct{font-size:20px;font-weight:800;text-align:right}.pct small{display:block;font-size:11px;font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:12px;color:var(--mut);display:block;margin:0 0 4px}
+input[type=text],input[type=number]{width:100%;background:var(--deep);border:1px solid var(--line);color:var(--snow);border-radius:9px;padding:9px;font:600 14px Manrope}
+input:focus,button:focus-visible{outline:2px solid var(--melt);outline-offset:1px}
+.btn{background:var(--melt);color:#042030;border:0;border-radius:10px;padding:10px 14px;font:800 13px Manrope;cursor:pointer}.btn.g{background:var(--slate);color:var(--snow)}
+.note{font-size:12px;color:var(--mut);line-height:1.5;margin:8px 0}
+.alert{border-radius:14px;padding:14px;margin-top:12px;background:#3a1220;border:1px solid var(--crit)}.alert.safe{background:#0c3027;border-color:var(--ok)}
+.alert h3{margin:0 0 6px;font-size:15px}.alert .big{font-size:28px;font-weight:800}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid #ffffff14}.kv span{color:var(--mut)}
+.slider{margin-bottom:11px}.slider div{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}.slider b{color:var(--snow)}
+input[type=range]{width:100%;accent-color:var(--melt)}
+.chip{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800;color:#041018}
+.L{background:var(--ok)}.M{background:var(--warn)}.H{background:var(--hot)}.C{background:var(--crit)}
+.scrub{position:absolute;z-index:1000;left:432px;right:16px;bottom:16px;background:rgba(7,23,34,.92);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;padding:14px 18px;display:none;grid-template-columns:auto 1fr 300px;gap:18px;align-items:center}
+.scrub.on{display:grid}.scrub h4{margin:0 0 2px;font-size:15px}.scrub small{color:var(--mut)}
+.clock{font-size:26px;font-weight:800;color:var(--melt);min-width:104px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 4px;text-align:left;border-bottom:1px solid #ffffff14}th{color:var(--mut);font-weight:600}
+.legend{position:absolute;z-index:1000;right:16px;bottom:16px;background:rgba(7,23,34,.88);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}.legend div{margin:3px 0}
+body.sc .legend{bottom:112px}
+.pin{position:relative;width:22px;height:22px}.pin i{position:absolute;inset:4px;border-radius:50%;border:2px solid #fff}.pin u{position:absolute;inset:0;border-radius:50%;opacity:.5;animation:pulse 2s infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.4);opacity:0}}
+.town{background:var(--ink);border:2px solid var(--warn);color:var(--snow);font:700 11px Manrope;padding:2px 7px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-50%)}.town.hit{border-color:var(--crit);background:#4a0f1f}
+.front{width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 6px #35c6e855,0 0 28px 10px #35c6e8}
+.flow{stroke-dasharray:12 14;animation:dash 1.1s linear infinite}@keyframes dash{to{stroke-dashoffset:-26}}
+@media(prefers-reduced-motion:reduce){.flow,.pin u{animation:none}}
+@media(max-width:900px){.panel{width:auto;right:16px;top:auto;height:48vh;border-radius:22px}.stats{display:none}.scrub{left:16px;bottom:calc(48vh + 24px);grid-template-columns:1fr;gap:8px}.legend{display:none}}
+</style></head><body>
+<div id="map"></div>
+<div class="stats"><div class="stat"><b id="s1">–</b><span>lakes watched</span></div><div class="stat c"><b id="s2">–</b><span>at critical risk</span></div><div class="stat"><b id="s3">–</b><span>people downstream</span></div></div>
+<div class="panel">
+ <div class="head"><h1>GLOF-AI</h1><p>Predicts which glacial lakes could burst, traces the flood downstream, and warns the people in its path.</p></div>
+ <div class="tabs" role="tablist"><button class="on" data-t="t1">Lakes</button><button data-t="t2">My location</button><button data-t="t3">What-if</button><button data-t="t4">Model</button></div>
+ <div class="body">
+  <div class="tab on" id="t1"><div id="lakes"></div><div id="detail"></div></div>
+  <div class="tab" id="t2">
+   <p class="note">Pick a spot on the map, enter coordinates, or use your GPS. We check whether it sits on a simulated flood path.</p>
+   <div class="row2"><div><label>Latitude</label><input type="text" id="lat" value="34.0837"></div><div><label>Longitude</label><input type="text" id="lon" value="74.7973"></div></div>
+   <p style="display:flex;gap:8px;margin:12px 0 0"><button class="btn" onclick="checkWarn()">Check this location</button><button class="btn g" onclick="gps()">Use my GPS</button></p><div id="warnOut"></div></div>
+  <div class="tab" id="t3"><p class="note">Change a lake's conditions and watch the burst probability respond.</p><div id="sliders"></div><div id="pred" style="text-align:center"></div></div>
+  <div class="tab" id="t4"><div id="model"></div></div>
+ </div></div>
+<div class="scrub" id="scrub"><div><h4 id="sTitle"></h4><small id="sSub"></small><br><a class="btn" id="to3d" href="/3d" style="display:inline-block;margin-top:8px;text-decoration:none">Open 3D view</a></div>
+ <div style="display:flex;align-items:center;gap:14px"><button class="btn" id="play" onclick="togglePlay()">Play</button><input type="range" id="t" min="0" max="100" value="0" step="0.5" aria-label="Minutes since breach"><div class="clock" id="clock">0 min</div></div>
+ <div id="hydro"></div></div>
+<div class="legend"><div><i style="background:var(--crit)"></i>Critical</div><div><i style="background:var(--hot)"></i>High</div><div><i style="background:var(--warn)"></i>Moderate</div><div><i style="background:var(--ok)"></i>Low</div></div>
+<script>
+const COL={LOW:'#4fd6a0',MODERATE:'#ffb020',HIGH:'#ff6b3d',CRITICAL:'#ff3b5c'},CLS={LOW:'L',MODERATE:'M',HIGH:'H',CRITICAL:'C'};
+const j=u=>fetch(u).then(r=>r.json()),$=id=>document.getElementById(id);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,attribution:'Imagery © Esri'});
+const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap, OSM'});
+const dark=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© CARTO, OSM'});
+const map=L.map('map',{zoomControl:false,layers:[sat]}).setView([32.6,77],6);
+L.control.zoom({position:'bottomright'}).addTo(map);L.control.layers({Satellite:sat,Terrain:topo,Dark:dark},null,{position:'topright'}).addTo(map);
+document.querySelector('.leaflet-top.leaflet-right').style.top='78px';
+const pathLayer=L.layerGroup().addTo(map);let me=null,SIM=null,front=null,towns=[],timer=null,LAKES=[];
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$(b.dataset.t).classList.add('on')});
+function gauge(p,c){return `<svg viewBox="0 0 120 72" width="170"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="#17364a" stroke-width="11" stroke-linecap="round"/><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="${c}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${p*157} 157"/><text x="60" y="58" text-anchor="middle" font-size="24" font-weight="800" fill="#eef7fb">${Math.round(p*100)}%</text></svg>`}
+const lvl=p=>p>=.75?'CRITICAL':p>=.5?'HIGH':p>=.25?'MODERATE':'LOW';
+async function init(){
+ LAKES=(await j('/api/lakes')).sort((a,b)=>b.risk-a.risk);
+ $('s1').textContent=LAKES.length;$('s2').textContent=LAKES.filter(l=>l.level=='CRITICAL').length;
+ $('s3').textContent=new Intl.NumberFormat('en',{notation:'compact'}).format(LAKES.filter(l=>l.risk>=.5).reduce((a,l)=>a+l.pop_exposed,0));
+ LAKES.forEach(l=>{
+  const ic=L.divIcon({className:'',iconSize:[22,22],html:`<div class="pin"><u style="background:${COL[l.level]};${l.risk<.5?'display:none':''}"></u><i style="background:${COL[l.level]}"></i></div>`});
+  L.marker([l.lat,l.lon],{icon:ic}).addTo(map).bindTooltip(`${l.name}: ${Math.round(l.risk*100)}%`).on('click',()=>sim(l.lake_id));
+  $('lakes').insertAdjacentHTML('beforeend',`<div class="lake" id="lk${l.lake_id}" onclick="sim(${l.lake_id})"><div class="bar" style="background:${COL[l.level]}"></div><div><b>${l.name}</b><small>${l.lake_area_ha.toFixed(0)} ha lake, ${l.exposed} towns downstream</small></div><div class="pct" style="color:${COL[l.level]}">${Math.round(l.risk*100)}%<small>${l.level.toLowerCase()}</small></div></div>`)});
+ const SL=[['lake_area_ha','Lake area (ha)',2,400,60],['area_growth_pct_5y','Growth in 5 years (%)',-10,120,30],['elevation_m','Elevation (m)',3500,5600,4800],['glacier_slope_deg','Glacier slope (deg)',5,40,20],['dam_type','Dam type (0 rock, 1 ice, 2 moraine)',0,2,2],['freeboard_m','Dam freeboard (m)',1,60,10],['temp_anomaly_c','Warming (C)',-1,3,1],['precip_mm_month','Rain (mm/month)',10,300,120],['glacier_area_km2','Parent glacier (km2)',.3,60,8],['seismic_pga','Shaking (g)',.02,.45,.15]];
+ $('sliders').innerHTML=SL.map(([k,n,a,b,v])=>`<div class="slider"><div><span>${n}</span><b id="v_${k}">${v}</b></div><input type="range" id="f_${k}" min="${a}" max="${b}" step="${k=='dam_type'?1:(b-a)/200}" value="${v}" oninput="v_${k}.textContent=(+this.value).toFixed(k=='dam_type'?0:2);predict()"></div>`).join('');
+ window.FK=SL.map(s=>s[0]);predict();
+ const m=await j('/api/model'),mt=m.metrics,b=mt.results[mt.best_model],mx=Math.max(...Object.values(mt.importance));
+ $('model').innerHTML=`<p class="note">Best model: <b style="color:var(--ice)">${mt.best_model.replace('_',' ')}</b>, chosen from three by test AUC. Trained on ${mt.n_train} lakes, tested on ${mt.n_test}.</p>
+ <div class="row2">${[['AUC',b.test_auc],['F1',b.f1],['Recall',b.recall],['Precision',b.precision]].map(([n,v])=>`<div class="stat" style="min-width:0;margin-bottom:10px"><b>${v}</b><span>${n}</span></div>`).join('')}</div>
+ <table><tr><th>Model</th><th>CV AUC</th><th>Test AUC</th><th>F1</th></tr>${Object.entries(mt.results).map(([n,r])=>`<tr><td>${n.replace('_',' ')}</td><td>${r.cv_auc}</td><td>${r.test_auc}</td><td>${r.f1}</td></tr>`).join('')}</table>
+ <p class="note" style="margin-top:14px"><b style="color:var(--snow)">What drives the prediction</b></p>`+Object.entries(mt.importance).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="slider"><div><span>${m.labels[k]}</span></div><div style="height:7px;background:var(--slate);border-radius:4px"><i style="display:block;height:100%;width:${v/mx*100}%;background:var(--melt);border-radius:4px"></i></div></div>`).join('')+`<p class="note">${mt.note}</p>`;
+}
+function posAt(t){const p=SIM.path;if(t<=0)return p[0];for(let i=1;i<p.length;i++)if(t<=p[i].eta_min){const a=p[i-1],b=p[i],f=(t-a.eta_min)/Math.max(b.eta_min-a.eta_min,1e-6);return{lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f,q:a.q+(b.q-a.q)*f,km:a.km+(b.km-a.km)*f}}return p[p.length-1]}
+function fmt(m){return m<60?Math.round(m)+' min':(m/60).toFixed(1)+' h'}
+async function sim(id){
+ stop();SIM=await j('/api/simulate/'+id);$('to3d').href='/3d?lake='+id;pathLayer.clearLayers();towns=[];
+ document.querySelectorAll('.lake').forEach(e=>e.classList.remove('sel'));$('lk'+id)?.classList.add('sel');
+ const ll=SIM.path.map(p=>[p.lat,p.lon]);
+ L.polyline(ll,{color:'#35c6e8',weight:11,opacity:.18}).addTo(pathLayer);
+ const fl=L.polyline(ll,{color:'#d8f6ff',weight:3,className:'flow'}).addTo(pathLayer);
+ SIM.exposed.forEach(e=>{const m=L.marker([e.lat,e.lon],{icon:L.divIcon({className:'',html:`<div class="town">${e.name}</div>`,iconSize:[0,0]})}).addTo(pathLayer);m.bindPopup(`<b>${e.name}</b><br>Flood arrives in ${fmt(e.arrival_min)}<br>Peak flow ${e.peak_q} m³/s (${e.severity.toLowerCase()})<br>Population ${e.pop.toLocaleString()}`);towns.push({m,e})});
+ front=L.marker(ll[0],{icon:L.divIcon({className:'',html:'<div class="front"></div>',iconSize:[18,18]}),zIndexOffset:900}).addTo(pathLayer);
+ map.flyToBounds(L.latLngBounds(ll).pad(.3),{duration:1.2});
+ const T=SIM.path[SIM.path.length-1].eta_min,t=$('t');t.max=T;t.value=0;
+ $('sTitle').textContent=SIM.lake;$('sSub').textContent=`${(SIM.volume_m3/1e6).toFixed(1)} million m³ of water, peak ${SIM.peak_discharge_m3s.toLocaleString()} m³/s`;
+ $('scrub').classList.add('on');document.body.classList.add('sc');upd();hydro();
+ const l=LAKES.find(x=>x.lake_id==id);
+ $('detail').innerHTML=`<div style="text-align:center;margin:10px 0 4px">${gauge(SIM.burst_probability,COL[l.level])}<div><span class="chip ${CLS[l.level]}">${l.level.toLowerCase()} risk of bursting</span></div></div>
+ <table><tr><th>Town</th><th>Arrival</th><th>Peak flow</th><th>People</th></tr>${SIM.exposed.map(e=>`<tr><td>${e.name}</td><td>${fmt(e.arrival_min)}</td><td>${e.severity.toLowerCase()}</td><td>${e.pop.toLocaleString()}</td></tr>`).join('')}</table>`;
+}
+function hydro(){const p=SIM.path,W=300,H=70,mx=p[0].q,X=i=>i/(p.length-1)*W,Y=q=>H-4-(q/mx)*(H-12);
+ $('hydro').innerHTML=`<small>Flow along the valley (m³/s)</small><svg viewBox="0 0 ${W} ${H}" width="100%"><path d="M0 ${H}L${p.map((q,i)=>`${X(i)} ${Y(q.q)}`).join('L')}L${W} ${H}Z" fill="#35c6e833" stroke="#35c6e8" stroke-width="2"/><line id="hl" x1="0" x2="0" y1="0" y2="${H}" stroke="#fff" stroke-width="1.5"/></svg>`}
+function upd(){const t=+$('t').value,p=posAt(t);front.setLatLng([p.lat,p.lon]);$('clock').textContent=fmt(t);
+ towns.forEach(o=>o.m.getElement()?.firstChild.classList.toggle('hit',t>=o.e.arrival_min));
+ const T=+$('t').max;$('hl')?.setAttribute('x1',t/T*300);$('hl')?.setAttribute('x2',t/T*300)}
+$('t').oninput=()=>{stop();upd()};
+function togglePlay(){if(timer)return stop();const T=+$('t').max;if(+$('t').value>=T)$('t').value=0;$('play').textContent='Pause';timer=setInterval(()=>{const t=$('t');t.value=+t.value+T/260;if(+t.value>=T)stop();upd()},40)}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+async function checkWarn(){const la=+$('lat').value,lo=+$('lon').value;if(isNaN(la)||isNaN(lo))return;
+ if(me)map.removeLayer(me);me=L.marker([la,lo]).addTo(map);
+ const w=await j(`/api/warn?lat=${la}&lon=${lo}`);
+ $('warnOut').innerHTML=w.status=='SAFE'?`<div class="alert safe"><h3>You are clear</h3>No simulated flood path passes within 6 km of this spot.</div>`:
+ w.alerts.map(a=>`<div class="alert"><h3>${a.lake} could flood this spot</h3><div class="big">${fmt(a.eta_min)}</div><small style="color:var(--mut)">estimated time for the flood to arrive</small>
+ <div class="kv"><span>Distance to flood path</span><b>${a.distance_to_path_km} km</b></div><div class="kv"><span>Flow at this point</span><b>${a.peak_q_here} m³/s</b></div><div class="kv"><span>Chance the lake bursts</span><b>${Math.round(a.burst_probability*100)}%</b></div><p style="margin:10px 0 0;font-weight:800">${a.action}</p></div>`).join('')}
+function gps(){navigator.geolocation.getCurrentPosition(p=>{$('lat').value=p.coords.latitude.toFixed(4);$('lon').value=p.coords.longitude.toFixed(4);map.setView([p.coords.latitude,p.coords.longitude],10);checkWarn()},()=>alert('Could not read your location. Allow location access or enter coordinates.'))}
+map.on('click',e=>{$('lat').value=e.latlng.lat.toFixed(4);$('lon').value=e.latlng.lng.toFixed(4);document.querySelector('[data-t=t2]').click();checkWarn()});
+let pt;function predict(){clearTimeout(pt);pt=setTimeout(async()=>{const b={};FK.forEach(k=>b[k]=$('f_'+k).value);
+ const r=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+ $('pred').innerHTML=gauge(r.probability,COL[r.level])+`<div><span class="chip ${CLS[r.level]}">${r.level.toLowerCase()} risk</span></div>`},120)}
+init();
+</script></body></html>
